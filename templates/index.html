@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bijenkorf Sale Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: #f5f5f0;
+      color: #1a1a1a;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a1a;
+      color: #fff;
+      padding: 1.25rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: .03em;
+    }
+
+    header h1 span { color: #f0c040; }
+
+    .scrape-info {
+      font-size: .8rem;
+      color: #aaa;
+    }
+
+    .scrape-btn {
+      background: #f0c040;
+      color: #1a1a1a;
+      border: none;
+      padding: .5rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: .85rem;
+      transition: opacity .2s;
+    }
+    .scrape-btn:hover { opacity: .85; }
+
+    .filters {
+      background: #fff;
+      border-bottom: 1px solid #e0e0e0;
+      padding: .9rem 2rem;
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filters label { font-size: .85rem; color: #555; }
+
+    .filters select, .filters input[type=range] {
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      padding: .35rem .6rem;
+      font-size: .9rem;
+      background: #fff;
+    }
+
+    .filters .apply-btn {
+      background: #1a1a1a;
+      color: #fff;
+      border: none;
+      padding: .4rem .9rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: .85rem;
+    }
+
+    .stats {
+      padding: .7rem 2rem;
+      font-size: .85rem;
+      color: #666;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1.2rem;
+      padding: 1.2rem 2rem 3rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      display: flex;
+      flex-direction: column;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 4px 16px rgba(0,0,0,.13); }
+
+    .card a { text-decoration: none; color: inherit; display: flex; flex-direction: column; flex: 1; }
+
+    .card-img {
+      width: 100%;
+      aspect-ratio: 3/4;
+      object-fit: cover;
+      background: #f0f0f0;
+    }
+
+    .card-img-placeholder {
+      width: 100%;
+      aspect-ratio: 3/4;
+      background: #e8e8e8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #bbb;
+      font-size: 2rem;
+    }
+
+    .card-body {
+      padding: .75rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: .3rem;
+    }
+
+    .card-name {
+      font-size: .88rem;
+      font-weight: 500;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-cat {
+      font-size: .75rem;
+      color: #888;
+    }
+
+    .card-prices {
+      margin-top: auto;
+      padding-top: .4rem;
+      display: flex;
+      align-items: baseline;
+      gap: .5rem;
+      flex-wrap: wrap;
+    }
+
+    .price-sale {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #c0392b;
+    }
+
+    .price-orig {
+      font-size: .82rem;
+      color: #999;
+      text-decoration: line-through;
+    }
+
+    .badge {
+      margin-left: auto;
+      background: #c0392b;
+      color: #fff;
+      font-size: .72rem;
+      font-weight: 700;
+      padding: .2rem .45rem;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .empty {
+      grid-column: 1/-1;
+      text-align: center;
+      padding: 4rem;
+      color: #888;
+    }
+
+    .empty p { margin-bottom: 1rem; }
+
+    @media (max-width: 600px) {
+      .grid { padding: 1rem; gap: .8rem; }
+      header { padding: 1rem; }
+      .filters { padding: .7rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Bijenkorf <span>Sale</span> Tracker</h1>
+  <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
+    {% if last_scrape %}
+      <span class="scrape-info">Laatste update: {{ last_scrape[:16].replace("T", " ") }}</span>
+    {% else %}
+      <span class="scrape-info">Nog geen data — klik op Nu scrapen</span>
+    {% endif %}
+    <button class="scrape-btn" onclick="startScrape()">Nu scrapen</button>
+  </div>
+</header>
+
+<form class="filters" method="get" action="/">
+  <div>
+    <label>Categorie&nbsp;
+      <select name="category">
+        <option value="">Alle</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <div>
+    <label>Min. korting&nbsp;
+      <select name="min_discount">
+        {% for pct in [0, 10, 20, 30, 40, 50, 60, 70] %}
+          <option value="{{ pct }}" {% if pct == min_discount %}selected{% endif %}>{{ pct }}%+</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <div>
+    <label>Sorteren&nbsp;
+      <select name="sort">
+        <option value="discount" {% if sort == 'discount' %}selected{% endif %}>Meeste korting</option>
+        <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Prijs laag-hoog</option>
+        <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Prijs hoog-laag</option>
+      </select>
+    </label>
+  </div>
+  <button type="submit" class="apply-btn">Toepassen</button>
+</form>
+
+<div class="stats">
+  {{ deals|length }} afgeprijsde items gevonden
+  {% if selected_category %} in <strong>{{ selected_category }}</strong>{% endif %}
+  {% if min_discount %} met minimaal <strong>{{ min_discount }}%</strong> korting{% endif %}
+</div>
+
+<div class="grid">
+  {% if deals %}
+    {% for deal in deals %}
+    <div class="card">
+      <a href="{{ deal.url }}" target="_blank" rel="noopener">
+        {% if deal.image_url %}
+          <img class="card-img" src="{{ deal.image_url }}" alt="{{ deal.name }}" loading="lazy">
+        {% else %}
+          <div class="card-img-placeholder">&#128722;</div>
+        {% endif %}
+        <div class="card-body">
+          <div class="card-cat">{{ deal.category }}</div>
+          <div class="card-name">{{ deal.name }}</div>
+          <div class="card-prices">
+            <span class="price-sale">
+              &euro;&nbsp;{{ "%.2f"|format(deal.sale_price)|replace(".", ",") }}
+            </span>
+            {% if deal.original_price %}
+              <span class="price-orig">
+                &euro;&nbsp;{{ "%.2f"|format(deal.original_price)|replace(".", ",") }}
+              </span>
+            {% endif %}
+            <span class="badge">-{{ deal.discount_pct }}%</span>
+          </div>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty">
+      <p>Geen afgeprijsde items gevonden.</p>
+      <p>Klik op <strong>Nu scrapen</strong> om bijenkorf.nl te doorzoeken.</p>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+  function startScrape() {
+    const btn = document.querySelector('.scrape-btn');
+    btn.textContent = 'Bezig...';
+    btn.disabled = true;
+    fetch('/scrape', { method: 'POST' })
+      .then(r => r.json())
+      .then(() => {
+        btn.textContent = 'Gestart! Ververs over ~30s';
+        setTimeout(() => location.reload(), 35000);
+      })
+      .catch(() => {
+        btn.textContent = 'Fout — probeer opnieuw';
+        btn.disabled = false;
+      });
+  }
+</script>
+
+</body>
+</html>
